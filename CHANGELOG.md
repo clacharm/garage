@@ -12,6 +12,15 @@ page de l'application.
 Les versions 0.7.0 à 0.10.0 ont été faites en parallèle des versions 0.2.0 à 0.6.0, sur une autre machine (branche
 `atelier-livres-constructeurs`, numérotée alors 0.5.0 à 0.8.0) ; la 0.11.0 réunit les deux.
 
+## [Non publié]
+
+### Corrigé
+
+- Mise à jour depuis l'application : l'application ne se fermait pas avant le remplacement (sous
+  macOS, la nouvelle version était installée mais l'ancienne restait ouverte, sans backend). Le
+  sidecar PyInstaller tourne sous son propre chargeur : on remontait à ce chargeur au lieu de
+  l'application. `app_process` remonte maintenant au premier ancêtre d'un autre exécutable.
+
 ## [0.12.0] - 2026-12-06
 
 ### Ajouté
