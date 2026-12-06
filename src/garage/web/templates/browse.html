@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ veh_label or veh }} — documents{% endblock %}
+{% macro open_at(rel, label) %}
+<form class="openat" method="get" action="/lecteur">
+  <input type="hidden" name="src" value="{{ vehicle_pdf(veh, rel) }}">
+  <input name="page" inputmode="numeric" size="4" placeholder="page" aria-label="Page">
+  <button title="Ouvrir {{ label }} à cette page">📖 {{ label }}</button>
+</form>
+{% endmacro %}
+{% block body %}
+<a class="back" href="/v/{{ veh|q }}/">← {{ veh_label or veh }}</a>
+<h2>📂 Documents du véhicule</h2>
+<p class="sub">Une section par famille de documents. « 📖 » ouvre le document dans le lecteur (à la page indiquée si on en tape une) ;
+« ⇄ » met l'anglais et le français côte à côte. Pour chercher un mot dans tous les documents : la recherche du véhicule.</p>
+<p><input class="filter" data-items="tr.doc" data-count="#fcount" placeholder="🔍 Filtrer (titre ou référence, ex. RM616E, EWD 2002, A442F)" autofocus> <span id="fcount" class="sub"></span></p>
+{% for family, docs in by_family.items() %}
+<details class="family" {% if family != "_traductions_FR" %}open{% endif %}>
+  <summary><b>{{ names.get(family, family) }}</b> <span class="sub">{{ family }} · {{ docs|length }} document{{ "s" if docs|length > 1 }}</span></summary>
+  <table class="books docs">
+    <tr><th>Document</th><th>Réf.</th><th>Pages</th><th>Ouvrir</th></tr>
+    {% for g in docs %}
+    {% set main = g.en or g.fr %}
+    {% set f = facts.get(main, {}) %}
+    <tr class="doc">
+      <td><strong>{{ g.label }}</strong><br><span class="sub">{{ main.rsplit("/", 1)[0] }}</span></td>
+      <td>{{ code_of(g.label) }}</td>
+      <td>{% if f.pages %}{{ f.pages }} p.{% endif %}</td>
+      <td class="opens">
+        {% if g.en %}{{ open_at(g.en, "EN" if g.fr else "Ouvrir") }}{% endif %}
+        {% if g.fr %}{{ open_at(g.fr, "FR") }}{% endif %}
+        {% if g.en and g.fr %}<a href="/v/{{ veh|q }}/duo?en={{ g.en|q }}&fr={{ g.fr|q }}">⇄ FR/EN</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</details>
+{% else %}
+<p class="empty">Aucun PDF dans ce véhicule.</p>
+{% endfor %}
+{% endblock %}

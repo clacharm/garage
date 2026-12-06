@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/binaries/
+desktop/sidecar/build/
+desktop/sidecar/dist/
+.DS_Store
+dist/
+
+# EPC harvesting and one-off HDJ100 scripts: kept on this machine only
+outils/hdj100/

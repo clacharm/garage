@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Données — {{ veh_label or veh }}{% endblock %}
+{% block body %}
+<p class="sub"><a href="/v/{{ veh|q }}/">← {{ veh_label or veh }}</a></p>
+<h2>🗂️ Identité du véhicule</h2>
+<p class="sub">Enregistrée dans <code>{{ veh }}/vehicule.toml</code>.</p>
+<form method="post" action="/v/{{ veh|q }}/donnees" class="fields">
+  {% for f in fields %}
+  <label>{{ f.label }}<input name="{{ f.name }}" value="{{ f.value }}" {% if f.kind == 'int' %}inputmode="numeric"{% endif %} placeholder="{{ f.hint }}"></label>
+  {% endfor %}
+  <input type="hidden" name="_possede_box" value="1">
+  <label class="check"><input type="checkbox" name="possede" value="1" {% if possede %}checked{% endif %}> Véhicule en ma possession</label>
+  <button>💾 Enregistrer</button>
+</form>
+{% endblock %}

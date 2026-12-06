@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Livres — Garage{% endblock %}
+{% block body %}
+<h2>📚 Livres de mécanique{% if rubrique %} › {{ rubrique }}{% endif %}</h2>
+{% if not landing %}<p class="sub"><a href="/livres">← toutes les catégories</a></p>{% endif %}
+{% if error %}<p class="empty">⚠️ {{ error }}</p>{% endif %}
+{% if total %}
+<p class="sub">{{ present }} présents sur {{ total }} · les fichiers restent dans la Bibliothèque ou le Garage, cette page dit où.</p>
+<form class="search" method="get" action="/livres">
+  <input name="q" value="{{ q }}" placeholder="titre, auteur, éditeur…">
+  <select name="statut">
+    <option value="{{ 'tous' if not landing else '' }}">tous</option>
+    <option value="present" {% if statut == "present" %}selected{% endif %}>présents</option>
+    <option value="absent" {% if statut == "absent" %}selected{% endif %}>à chercher</option>
+    <option value="libre" {% if statut == "libre" %}selected{% endif %}>à chercher, libre</option>
+    <option value="institutionnel" {% if statut == "institutionnel" %}selected{% endif %}>à chercher, Lyon 1</option>
+  </select>
+  <select name="priorite">
+    <option value="">toutes priorités</option>
+    {% for p in priorities %}<option value="{{ p }}" {% if priorite == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  {% if rubrique %}<input type="hidden" name="rubrique" value="{{ rubrique }}">{% endif %}
+  <button>Filtrer</button>
+</form>
+{% if landing %}
+<div class="grid">
+  <a class="veh makes" href="/modeles">🏭 Constructeurs<span>manuels et livres par marque, puis par véhicule</span></a>
+{% for c in cards %}
+  <a class="veh" href="/livres?rubrique={{ c.name|q }}">📘 {{ c.name }}
+    <span>{{ c.count }} livre{{ "s" if c.count > 1 }} · {{ c.present }} présent{{ "s" if c.present > 1 }}</span>
+  </a>
+{% endfor %}
+</div>
+{% else %}
+{% if shown != total %}<p class="sub">{{ shown }} livre(s) affiché(s).</p>{% endif %}
+{% for name, items in by_rubrique.items() %}
+{% if not rubrique %}<h3>{{ name }}</h3>{% endif %}
+<table class="books">
+  <tr><th>Réf.</th><th>Livre</th><th>Niveau</th><th>Prio.</th><th>Où</th></tr>
+  {% for b in items %}
+  <tr class="{{ 'present' if b.present else 'absent' }}">
+    <td>{{ b.id }}</td>
+    <td><strong>{{ b.titre }}</strong>
+      {% if b.auteurs %}<br><span class="sub">{{ b.auteurs|join(", ") }}{% if b.editeur %} · {{ b.editeur }}{% endif %}{% if b.edition %} · {{ b.edition }}{% endif %}{% if b.langue %} · {{ b.langue }}{% endif %}</span>
+      {% elif b.editeur %}<br><span class="sub">{{ b.editeur }}{% if b.edition %} · {{ b.edition }}{% endif %}</span>{% endif %}
+      {% if b.note %}<br><span class="sub">{{ b.note }}</span>{% endif %}
+    </td>
+    <td>{{ b.niveau }}</td>
+    <td>{{ b.priorite }}</td>
+    <td>
+      {% if b.present %}
+        {% for w in b.where %}<div>✅ {% if w.link %}<a href="{{ w.link|lecteur(None, b.titre) if w.link.startswith('/bibliotheque/') or '/pdf?' in w.link else w.link }}">📄 {{ w.place }}</a>{% else %}{{ w.place }}{% endif %}{% if w.title %}<br><span class="sub">{{ w.title }}</span>{% endif %}</div>{% endfor %}
+      {% else %}
+        <div>🔎 à chercher{% if b.format %} · {{ b.format }}{% endif %}</div>
+        {% if b.acces %}<div class="access {{ b.acces }}">{{ b.access_label }}</div>{% endif %}
+      {% endif %}
+      {% for l in b.safe_links %}<div><a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a></div>{% endfor %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endfor %}
+{% endif %}
+{% elif not error %}
+<p class="empty">Pas encore de catalogue : <code>{{ catalogue }}</code>. Le créer depuis la liste Codex :
+<code>uv run python outils/livres.py &lt;liste.md&gt; "{{ catalogue }}"</code>.</p>
+{% endif %}
+<p class="sub">Catalogue : <code>{{ catalogue }}</code> · Bibliothèque : <code>{{ library or "introuvable" }}</code></p>
+{% endblock %}

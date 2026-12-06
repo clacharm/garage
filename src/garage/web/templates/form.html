@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ kind.title }}{% endblock %}
+{% block body %}
+<h2>{% if record_id %}✏️{% else %}➕{% endif %} {{ kind.title }}{% if veh %} — {{ veh }}{% endif %}</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form class="record" action="{{ action }}" method="post">
+  {% if record_id %}<input type="hidden" name="id" value="{{ record_id }}">{% endif %}
+  {% if kind.per_vehicle and kind.name != "fiche" %}<input type="hidden" name="vehicule" value="{{ values.vehicule or '' }}">{% endif %}
+  <input type="hidden" name="retour" value="{{ back }}">
+  {% for f in kind.fields %}
+  {% set v = values.get(f.name) %}
+  <label class="{{ 'check' if f.type == 'bool' }}"><span>{{ f.label }}{% if f.required %} *{% endif %}</span>
+    {% if f.type == "textarea" %}
+      <textarea name="{{ f.name }}" rows="3">{{ v if v is not none else "" }}</textarea>
+    {% elif f.type == "select" %}
+      <select name="{{ f.name }}">{% for c in f.choices %}<option{% if c == v %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    {% elif f.type == "contact" %}
+      <select name="{{ f.name }}"><option value="">—</option>
+        {% for cid, c in contacts.items() %}<option value="{{ cid }}"{% if cid == v or (cid|string) == (v|string) %} selected{% endif %}>{{ c.nom }} ({{ c.categorie }})</option>{% endfor %}
+      </select>
+    {% elif f.type == "vehicle" %}
+      <select name="{{ f.name }}"><option value="">général</option>
+        {% for name, lab in vehicle_labels.items() %}<option value="{{ name }}"{% if name == v %} selected{% endif %}>{{ lab }}</option>{% endfor %}
+      </select>
+    {% elif f.type == "facture" %}
+      <input type="hidden" name="{{ f.name }}" value="{{ v if v is not none else '' }}">
+      {% if facture %}<a href="/v/{{ facture.vehicule|q }}/file?path={{ facture.chemin|q }}" target="_blank">🧾 {{ facture.chemin.split("/")[-1] }}</a>{% else %}<span class="hint">aucune (déposer une facture depuis la page 🧾 Factures du carnet)</span>{% endif %}
+    {% elif f.type == "bool" %}
+      <input type="checkbox" name="{{ f.name }}" value="1"{% if v and v != "0" %} checked{% endif %}>
+    {% else %}
+      <input type="{{ 'date' if f.type == 'date' else 'text' }}" name="{{ f.name }}" value="{{ v if v is not none else '' }}"{% if f.type in ('int', 'real') %} inputmode="decimal"{% endif %}{% if names and f.name == "nom" %} list="names"{% endif %}>
+    {% endif %}
+  </label>
+  {% endfor %}
+  {% if names %}<datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+  <p class="hint">Reporter l'intervalle du carnet constructeur ou du manuel (et le noter en source), sans l'inventer.</p>{% endif %}
+  {% if kind.name == "entretien" %}
+  <fieldset><legend>Pièces</legend>
+    <table class="lines" id="lines">
+      <thead><tr><th>Référence</th><th>Libellé</th><th class="num">Qté</th><th class="num">Prix unitaire (€)</th><th></th></tr></thead>
+      <tbody>
+      {% for l in part_lines %}
+      <tr>
+        <td><input type="text" name="ligne_ref" value="{{ l.ref or '' }}" aria-label="Référence"></td>
+        <td><input type="text" name="ligne_libelle" value="{{ l.libelle or '' }}" aria-label="Libellé"></td>
+        <td><input type="text" name="ligne_quantite" inputmode="decimal" value="{{ l.quantite|n if l.quantite is number else (l.quantite or '') }}" aria-label="Quantité"></td>
+        <td><input type="text" name="ligne_prix" inputmode="decimal" value="{{ l.prix|n if l.prix is number else (l.prix or '') }}" aria-label="Prix unitaire"></td>
+        <td><button type="button" class="rm" title="Enlever cette ligne" onclick="this.closest('tr').remove()">✕</button></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <template id="line-template">
+      <tr>
+        <td><input type="text" name="ligne_ref" value="" aria-label="Référence"></td>
+        <td><input type="text" name="ligne_libelle" value="" aria-label="Libellé"></td>
+        <td><input type="text" name="ligne_quantite" inputmode="decimal" value="" aria-label="Quantité"></td>
+        <td><input type="text" name="ligne_prix" inputmode="decimal" value="" aria-label="Prix unitaire"></td>
+        <td><button type="button" class="rm" title="Enlever cette ligne" onclick="this.closest('tr').remove()">✕</button></td>
+      </tr>
+    </template>
+    <button type="button" class="secondary" id="add-line">➕ Ajouter une ligne</button>
+    <p class="hint">✕ enlève une ligne. Sans coût total, l'entretien compte la somme des pièces (quantité × prix unitaire).</p>
+    <script>
+      document.getElementById("add-line").addEventListener("click", () => {
+        const row = document.getElementById("line-template").content.cloneNode(true);
+        document.querySelector("#lines tbody").append(row);
+        document.querySelector("#lines tbody tr:last-child input").focus();
+      });
+    </script>
+  </fieldset>
+  {% if rules %}
+  <fieldset><legend>Cet entretien couvre les échéances</legend>
+    {% for r in rules %}<label class="check"><input type="checkbox" name="couvre" value="{{ r.id }}"{% if r.id in covered %} checked{% endif %}> {{ r.nom }}</label>{% endfor %}
+    <p class="hint">Leur « dernière fois » devient la date et le kilométrage de cet entretien.</p>
+  </fieldset>
+  {% endif %}
+  {% endif %}
+  <div class="actions"><button>Enregistrer</button> <a href="{{ back }}">Annuler</a></div>
+</form>
+{% if record_id %}
+<form action="/carnet/{{ kind.name }}/{{ record_id }}/supprimer" method="post" onsubmit="return confirm('Supprimer définitivement ?')">
+  <input type="hidden" name="retour" value="{{ back }}">
+  <button class="danger">Supprimer</button>
+</form>
+{% endif %}
+{% endblock %}

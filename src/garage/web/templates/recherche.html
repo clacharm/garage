@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Recherche{% if q %} : {{ q }}{% endif %}{% endblock %}
+{% block body %}
+<form action="/recherche" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Pièce, garage, référence, mot-clé…" aria-label="Rechercher partout" autofocus>
+  <button>Rechercher</button>
+</form>
+{% if q %}
+<p class="sub">Carnet, factures et journal de bord : {{ total }} résultat{{ "s" if total != 1 }} · sans tenir compte des accents ni des majuscules.</p>
+{% with found=found, q=q, labels=labels, show_vehicle=True %}{% include "_carnet_hits.html" %}{% endwith %}
+{% if manuals %}
+<h3>📚 Dans les manuels</h3>
+{% for m in manuals %}
+<section class="box">
+  <h3>{{ m.label }} <a class="add" href="/v/{{ m.veh|q }}/search?q={{ q|q }}">voir les {{ m.total }} page{{ "s" if m.total != 1 }} →</a></h3>
+  {% for r in m.rows %}
+  <div class="hit"><a href="{{ vehicle_pdf(m.veh, r.relpath)|lecteur(r.page) }}">{{ r.filename }} — p.{{ r.page }}</a>
+    <div class="snip">{{ r.excerpt }}</div></div>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endif %}
+{% if not total and not manuals %}<p class="empty">Rien trouvé pour « {{ q }} ».</p>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Panier — Garage{% endblock %}
+{% block body %}
+<h2>🧺 Pages mises de côté</h2>
+<p class="sub">Mises de côté depuis le lecteur (📌), elles s'insèrent dans une fiche du journal de bord d'un véhicule (bouton « Insérer » de l'éditeur).</p>
+{% if not items %}<p class="empty">Le panier est vide.</p>{% endif %}
+<div class="grid">
+{% for i in items %}
+  <div class="veh basket">
+    <a href="{{ i.lien }}"><img src="/panier/{{ i.id }}.png" alt="{{ i.titre }} p. {{ i.page }}" loading="lazy"></a>
+    <span>{{ i.titre }} — p. {{ i.page }}<br>{{ i.date }}</span>
+    <form method="post" action="/panier/{{ i.id }}/supprimer"><button class="link">🗑 Retirer</button></form>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

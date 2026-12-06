@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Réglages<script src="/static/update.js"></script>
+{% endblock %}
+{% block body %}
+<section id="maj" data-app="Garage">
+<h2>Mise à jour</h2>
+<p class="sub">Compare cette version à la dernière publiée sur GitHub et, s'il y en a une plus récente, l'installe : paquet rpm sur Fedora (mot de passe administrateur demandé), application remplacée dans /Applications sur le Mac. Le Garage redémarre ensuite.</p>
+</section>
+<h2>Dossier des données</h2>
+<p class="sub">Les données du garage (un dossier par véhicule) sont dans Dropbox, dans <code>Garage_Cedric</code>. Leur emplacement dépend de l'ordinateur : indiquez-le ici une fois.</p>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form action="/reglages" method="post">
+  <input type="text" name="folder" value="{{ current or (candidates[0] if candidates else '') }}" placeholder="/Users/…/Dropbox/Garage_Cedric" aria-label="Dossier des données">
+  <button>Enregistrer</button>
+</form>
+<h3>🔑 Assistant IA (Claude)</h3>
+<p class="sub">Clé API Anthropic, gardée sur cette machine seulement ({{ secrets }}, lisible par vous seul) ; la variable
+ANTHROPIC_API_KEY passe avant. Créer une clé : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.
+{% if has_key %}<strong>Une clé est enregistrée.</strong>{% endif %}</p>
+<form method="post" action="/reglages/cle" class="search">
+  <input type="password" name="cle" placeholder="sk-ant-…" autocomplete="off" style="flex:1">
+  <button>Enregistrer la clé</button>
+</form>
+{% if candidates %}
+<p class="hint">Emplacements habituels : {% for c in candidates %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{% endif %}
+<script src="/static/update.js"></script>
+{% endblock %}

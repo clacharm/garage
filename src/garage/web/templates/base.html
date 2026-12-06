@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Garage{% endblock %}</title>
+<link rel="stylesheet" href="/static/garage.css">
+</head>
+<body>
+<header>
+  <form class="top-search" action="/recherche" method="get"><input type="search" name="q" placeholder="🔎 Rechercher partout" aria-label="Rechercher partout"></form>
+  <h1>🔧 Garage de Cédric</h1>
+  <div class="sub">
+    <button type="button" id="back" class="back-btn" onclick="history.back()" title="Page précédente (⌘[ ou ⌥←)">← Retour</button>
+    <a href="/">🏠 Garage</a> · <a href="/livres">📚 Livres</a> · <a href="/modeles">🏭 Constructeurs</a>
+    {% if veh %} · <a href="/v/{{ veh|q }}/">{{ "📚" if veh.startswith("_") else "🚗" }} {{ veh_label or veh }}</a>
+      {%- if not veh.startswith("_") %} · <a href="/v/{{ veh|q }}/carnet">📒 Carnet</a> · <a href="/v/{{ veh|q }}/journal">🛠️ Journal</a> · <a href="/v/{{ veh|q }}/factures">🧾 Factures</a>{% endif %}{% endif %}
+    · <a href="/pense-bete">📝 Pense-bête</a>
+    · <a href="/adresses">📇 Adresses</a>
+    · <a href="/reglages">⚙️ Réglages</a>
+  </div>
+</header>
+<main>{% block body %}{% endblock %}</main>
+<footer>Garage {{ version }} · usage local</footer>
+<script>
+// the app window has no back button of its own: ⌘[ and ⌥← go back, ⌘] and ⌥→ forward (not while typing)
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  if ((e.metaKey && e.key === "[") || (e.altKey && e.key === "ArrowLeft")) { e.preventDefault(); history.back(); }
+  if ((e.metaKey && e.key === "]") || (e.altKey && e.key === "ArrowRight")) { e.preventDefault(); history.forward(); }
+});
+// any <input class="filter" data-items="CSS selector">: hides the items whose text lacks one of the typed words
+document.querySelectorAll("input.filter").forEach((input) => {
+  const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const count = input.dataset.count ? document.querySelector(input.dataset.count) : null;
+  input.addEventListener("input", () => {
+    const words = norm(input.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    document.querySelectorAll(input.dataset.items).forEach((el) => {
+      const ok = words.every((w) => norm(el.textContent).includes(w));
+      el.style.display = ok ? "" : "none";
+      shown += ok;
+    });
+    if (count) count.textContent = words.length ? `${shown} résultat(s)` : "";
+  });
+});
+</script>
+</body>
+</html>

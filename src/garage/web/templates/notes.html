@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Pense-bête{% endblock %}
+{% block body %}
+<h2>📝 Pense-bête <a class="add" href="/carnet/note/nouveau?retour=/pense-bete">➕ Ajouter</a></h2>
+{% with notes=todo, retour="/pense-bete", show_vehicle=True %}{% include "_notes.html" %}{% endwith %}
+{% if done %}
+<details><summary>Fait ({{ done|length }})</summary>
+{% with notes=done, retour="/pense-bete", show_vehicle=True %}{% include "_notes.html" %}{% endwith %}
+</details>
+{% endif %}
+{% endblock %}

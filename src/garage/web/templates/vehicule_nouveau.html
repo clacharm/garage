@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Nouveau véhicule{% endblock %}
+{% block body %}
+<h2>➕ Ajouter un de mes véhicules</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form class="record" action="/vehicules/nouveau" method="post">
+  <label><span>Nom du dossier * (sans espace ni accent, ex. Defender)</span>
+    <input type="text" name="dossier" value="{{ values.dossier or '' }}" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}" autocomplete="off"></label>
+  <label><span>Nom affiché (ex. Land Rover Defender 110)</span>
+    <input type="text" name="nom" value="{{ values.nom or '' }}"></label>
+  <label><span>Marque (ex. Land Rover : ses manuels passent en tête dans Constructeurs)</span>
+    <input type="text" name="marque" value="{{ values.marque or '' }}"></label>
+  <label><span>Modèle (ex. Defender 110)</span><input type="text" name="modele" value="{{ values.modele or '' }}"></label>
+  <label><span>Immatriculation</span><input type="text" name="immatriculation" value="{{ values.immatriculation or '' }}"></label>
+  <label><span>VIN (numéro de série, case E de la carte grise)</span><input type="text" name="vin" value="{{ values.vin or '' }}"></label>
+  <label><span>Année</span><input type="text" name="annee" value="{{ values.annee or '' }}" inputmode="numeric"></label>
+  <label><span>Motorisation</span><input type="text" name="moteur" value="{{ values.moteur or '' }}"></label>
+  <label><span>Date d'achat</span><input type="date" name="achat_date" value="{{ values.achat_date or '' }}"></label>
+  <label><span>Kilométrage à l'achat</span><input type="text" name="achat_km" value="{{ values.achat_km or '' }}" inputmode="numeric"></label>
+  <div class="actions"><button>Créer le véhicule</button> <a href="/">Annuler</a></div>
+</form>
+<p class="hint">Le dossier est créé dans les données (Dropbox) avec la structure habituelle : les 12 familles de documents, <code>_index</code>, <code>_fiches</code>, <code>_traductions_FR</code>, <code>_vehicule</code> (carte d'identité, réparations, check-lists, factures, photos) et un fichier <code>vehicule.toml</code> (possédé). Le reste se complète ensuite dans la page du véhicule, son carnet d'entretien et son journal de bord. Des PDF déposés directement dans les familles s'indexent avec <code>uv run python outils/build_index.py &lt;dossier du véhicule&gt;</code> (dépôt garage).</p>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ e.titre }} — {{ veh_label or veh }}{% endblock %}
+{% block body %}
+<p class="sub"><a href="/v/{{ veh|q }}/journal">← journal de bord</a></p>
+<h2>{{ e.titre }}</h2>
+<p class="sub">{{ e.type }} · {{ e.date }}{% if e.km_label %} · {{ e.km_label }}{% endif %} · {{ e.statut }}{% if e.cout_label %} · {{ e.cout_label }}{% endif %}
+ · <a href="/v/{{ veh|q }}/journal/{{ e.slug }}/modifier">✏️ Modifier</a> · <a href="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant">🤖 Demander conseil à l'IA</a></p>
+<div class="md fiche">{{ body }}</div>
+{% endblock %}

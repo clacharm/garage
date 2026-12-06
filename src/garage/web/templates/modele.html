@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ marque }} — Garage{% endblock %}
+{% macro manual_rows(items) %}
+<table class="books">
+  <tr><th>Manuel</th><th>Ouvrir</th></tr>
+  {% for m in items %}
+  <tr class="manual">
+    <td><strong>{{ m.title }}</strong>{% if m.year %} <span class="sub">({{ m.year }})</span>{% endif %}</td>
+    <td>{% if m.files|length > 4 %}
+      <a href="{{ m.files[0].link|lecteur(None, m.title ~ ' — ' ~ m.files[0].label) }}">📖 {{ m.files[0].label }}</a>
+      <details class="sections"><summary>{{ m.files|length }} sections</summary>
+        {% for f in m.files %}<a href="{{ f.link|lecteur(None, m.title ~ ' — ' ~ f.label) }}">📖 {{ f.label }}</a>{% endfor %}
+      </details>
+    {% else %}{% for f in m.files %}<a href="{{ f.link|lecteur(None, m.title) }}">📖 {{ f.label }}</a>{% if not loop.last %} · {% endif %}{% else %}<span class="sub">pas de PDF</span>{% endfor %}{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endmacro %}
+{% block body %}
+<h2>🏭 <a href="/modeles">Constructeurs</a> › {{ marque }}</h2>
+<p><input class="filter" data-items="tr.manual" data-count="#fcount" placeholder="🔍 Filtrer les manuels (modèle, moteur, année…)" autofocus> <span id="fcount" class="sub"></span></p>
+{% for b in blocks %}
+<section class="mine">
+  <h3>🚗 <a href="/v/{{ b.vehicle.folder|q }}/">{{ b.vehicle.label }}</a> <span class="sub">mon véhicule{% if b.vehicle.codes %} · {{ b.vehicle.codes|join(", ") }}{% endif %}</span></h3>
+  {% if b.books %}
+  <table class="books">
+    <tr><th>Réf.</th><th>Livre / documentation</th><th>Où</th></tr>
+    {% for bk in b.books %}
+    <tr class="manual {{ 'present' if bk.present else 'absent' }}"><td>{{ bk.id }}</td><td><strong>{{ bk.titre }}</strong></td>
+      <td>{% if bk.present %}{% for w in bk.where %}<div>✅ {% if w.link %}<a href="{{ w.link|lecteur(None, bk.titre) if w.link.startswith('/bibliotheque/') or '/pdf?' in w.link else w.link }}">📄 {{ w.place }}</a>{% else %}{{ w.place }}{% endif %}{% if w.title %}<br><span class="sub">{{ w.title }}</span>{% endif %}</div>{% endfor %}
+      {% else %}🔎 à chercher{% if bk.acces %} · {{ bk.access_label }}{% endif %}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if b.manuals %}<p class="sub">Manuels de la Bibliothèque pour ce modèle :</p>{{ manual_rows(b.manuals) }}{% endif %}
+  {% if not b.books and not b.manuals %}<p class="sub">Rien de spécifique dans le catalogue ni dans la Bibliothèque. <a href="/v/{{ b.vehicle.folder|q }}/">Documentation du véhicule</a>.</p>{% endif %}
+</section>
+{% endfor %}
+<h3>Autres manuels {{ marque }}</h3>
+{% if manuals %}{{ manual_rows(manuals) }}{% else %}<p class="sub">Aucun{% if not total %} manuel {{ marque }} dans la Bibliothèque{% endif %}.</p>{% endif %}
+{% endblock %}

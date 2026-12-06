@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ cfg.titre or "Lecteur" }} — Garage</title>
+<link rel="stylesheet" href="/static/garage.css">
+</head>
+<body class="reader{% if embed %} embed{% endif %}">
+<div class="rbar">
+  {% if not embed %}<a href="javascript:history.back()" id="back" title="Retour">←</a> <a href="/" title="Garage">🏠</a>{% endif %}
+  <span class="rtitle" title="{{ cfg.titre }}">{{ cfg.titre }}</span>
+  <button id="prev" title="Page précédente (←)">‹</button>
+  <input id="pageno" type="number" min="1" value="{{ cfg.page }}" aria-label="Page"> / <span id="count">…</span>
+  <button id="next" title="Page suivante (→)">›</button>
+  <button id="zout" title="Réduire">−</button><button id="zin" title="Agrandir">+</button>
+  <input id="find" type="search" placeholder="🔍 Rechercher dans le document" title="Rechercher dans le document (Entrée)" aria-label="Rechercher dans le document">
+  <button id="system" title="Ouvrir ce document dans Aperçu (le lecteur PDF du système)">🖥 Aperçu</button>
+  <button id="link" title="Copier le lien de cette page, à coller dans une fiche ou une note">🔗 Lien</button>
+  <button id="keep" class="keep" title="Garder une image de cette page pour l'insérer dans une réparation">📌 Mettre de côté</button>
+  <a href="/panier" id="basketlink">🧺 Panier (<span id="basket">{{ basket }}</span>)</a>
+  <span id="toast" class="toast" hidden></span>
+</div>
+<div id="hits" class="hits" hidden></div>
+<div id="pagebox"><p id="status" class="sub">Chargement…</p><div id="pages"></div></div>
+<script type="application/json" id="cfg">{{ cfg|tojson }}</script>
+<script type="module">
+import * as pdfjs from "/static/pdfjs/pdf.min.js";
+pdfjs.GlobalWorkerOptions.workerSrc = "/static/pdfjs/pdf.worker.min.js";
+const cfg = JSON.parse(document.getElementById("cfg").textContent);
+const $ = (id) => document.getElementById(id);
+const box = $("pagebox"), holder = $("pages");
+let doc, num = cfg.page || 1, zoom = 1, base = null, slots = [];
+const OPTIONS = {
+  wasmUrl: "/static/pdfjs/wasm/",  // JBIG2 / CCITT (scanned drawings), JPEG 2000, colour profiles
+  standardFontDataUrl: "/static/pdfjs/standard_fonts/",
+  cMapUrl: "/static/pdfjs/cmaps/",
+  cMapPacked: true,
+  iccUrl: "/static/pdfjs/iccs/",
+};
+
+function toast(text) { const t = $("toast"); t.textContent = text; t.hidden = false; setTimeout(() => (t.hidden = true), 2500); }
+
+// ---- continuous reading: every page has its place (sized like the first page until drawn); only the pages near
+// the screen are drawn, and those far away are freed, so a 2,700-page manual scrolls smoothly
+function scale() { return (Math.max(200, box.clientWidth - 32) / base.width) * zoom; }
+function layout() {
+  const width = base.width * scale(), height = base.height * scale();
+  for (const slot of slots) {
+    slot.el.style.width = width + "px";
+    slot.el.style.height = (slot.ratio ? width * slot.ratio : height) + "px";
+    slot.el.replaceChildren(); slot.drawn = 0; slot.task?.cancel(); slot.task = null;
+  }
+}
+async function draw(slot) {
+  const wanted = scale();
+  if (slot.drawn === wanted || slot.task) return;
+  const page = await doc.getPage(slot.n);
+  const one = page.getViewport({ scale: 1 });
+  slot.ratio = one.height / one.width;
+  const ratio = window.devicePixelRatio || 1;
+  const vp = page.getViewport({ scale: wanted * ratio });
+  const canvas = document.createElement("canvas");
+  canvas.width = vp.width; canvas.height = vp.height;
+  canvas.style.width = vp.width / ratio + "px"; canvas.style.height = vp.height / ratio + "px";
+  slot.el.style.height = vp.height / ratio + "px";
+  slot.task = page.render({ canvas, viewport: vp });
+  try {
+    await slot.task.promise;
+    slot.el.replaceChildren(canvas);
+    slot.drawn = wanted;
+  } catch (e) { if (e?.name !== "RenderingCancelledException") console.warn(e); }
+  slot.task = null;
+}
+const seen = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    const slot = slots[entry.target.dataset.n - 1];
+    if (entry.isIntersecting) draw(slot);
+    else if (slot.drawn) { slot.el.replaceChildren(); slot.drawn = 0; }  // far away: free the memory
+  }
+}, { root: box, rootMargin: "150% 0px" });
+
+function current() {  // the page under the top third of the screen
+  const y = box.scrollTop + box.clientHeight / 3;
+  let lo = 0, hi = slots.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (slots[mid].el.offsetTop <= y) lo = mid; else hi = mid - 1; }
+  return lo + 1;
+}
+let ticking = false;
+box.addEventListener("scroll", () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    const n = current();
+    if (n !== num) {
+      num = n; $("pageno").value = num;
+      const url = new URL(location); url.searchParams.set("page", num); history.replaceState(null, "", url);
+    }
+  });
+});
+function go(n) {
+  if (!doc || n < 1 || n > doc.numPages) return;
+  num = n; $("pageno").value = n;
+  box.scrollTop = slots[n - 1].el.offsetTop - 8;
+  const url = new URL(location); url.searchParams.set("page", n); history.replaceState(null, "", url);
+}
+function rezoom(factor) {
+  const keep = num;
+  zoom = Math.min(4, Math.max(0.4, zoom * factor));
+  layout(); go(keep);
+}
+
+$("prev").onclick = () => go(num - 1);
+$("next").onclick = () => go(num + 1);
+$("pageno").onchange = (e) => go(parseInt(e.target.value, 10) || num);
+$("zin").onclick = () => rezoom(1.25);
+$("zout").onclick = () => rezoom(1 / 1.25);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowLeft") go(num - 1);
+  if (e.key === "ArrowRight") go(num + 1);
+});
+let resizing;
+window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => doc && rezoom(1), 200); });
+
+// ---- search in the whole document: text of each page read once, hits listed with their page
+const texts = [];
+const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+async function pageText(n) {
+  if (texts[n] === undefined) {
+    const content = await (await doc.getPage(n)).getTextContent();
+    texts[n] = content.items.map((i) => i.str).join(" ").replace(/\s+/g, " ");
+  }
+  return texts[n];
+}
+let searchRun = 0;
+$("find").addEventListener("keydown", async (e) => {
+  if (e.key === "Escape") { $("hits").hidden = true; return; }
+  if (e.key !== "Enter" || !doc) return;
+  const query = norm($("find").value.trim());
+  const box = $("hits");
+  if (!query) { box.hidden = true; return; }
+  const run = ++searchRun, hits = [];
+  box.hidden = false;
+  box.innerHTML = "";
+  const head = document.createElement("div"); head.className = "hitshead"; box.append(head);
+  for (let n = 1; n <= doc.numPages && run === searchRun; n++) {
+    if (n % 20 === 0) head.textContent = `Recherche… p. ${n} / ${doc.numPages}`;
+    const text = await pageText(n), low = norm(text);
+    let at = low.indexOf(query);
+    while (at >= 0 && hits.length < 300) {
+      hits.push({ n, snippet: text.slice(Math.max(0, at - 40), at + query.length + 60) });
+      at = low.indexOf(query, at + query.length);
+    }
+  }
+  if (run !== searchRun) return;
+  head.textContent = hits.length ? `${hits.length} résultat(s) — cliquer pour aller à la page (Échap pour fermer)` : "Aucun résultat";
+  for (const h of hits) {
+    const a = document.createElement("a");
+    a.href = "#"; a.className = "hit";
+    const p = document.createElement("b"); p.textContent = `p. ${h.n} `;
+    a.append(p, document.createTextNode("… " + h.snippet + " …"));
+    a.onclick = (ev) => { ev.preventDefault(); go(h.n); };
+    box.append(a);
+  }
+});
+
+// ---- link to this page: Markdown, to paste in a log-book record or a note (it opens here, at this page)
+$("link").onclick = async () => {
+  const url = new URL(location.href);
+  url.searchParams.set("page", num);
+  url.searchParams.delete("embed");
+  const md = `[${cfg.titre} p. ${num}](${url.pathname}${url.search})`;
+  try { await navigator.clipboard.writeText(md); }
+  catch {
+    const area = document.createElement("textarea"); area.value = md; document.body.append(area);
+    area.select(); document.execCommand("copy"); area.remove();
+  }
+  toast(`🔗 Lien vers la page ${num} copié : le coller dans une fiche ou une note`);
+};
+
+$("system").onclick = async () => {
+  const form = new FormData(); form.append("src", cfg.src);
+  const res = await fetch("/api/ouvrir-systeme", { method: "POST", body: form });
+  toast(res.ok ? "🖥 Ouvert dans le lecteur du système (aller à la page " + num + ")" : "Impossible d'ouvrir ce document");
+};
+
+$("keep").onclick = async () => {
+  const page = await doc.getPage(num);
+  const vp = page.getViewport({ scale: 2 });
+  const off = document.createElement("canvas");
+  off.width = vp.width; off.height = vp.height;
+  await page.render({ canvas: off, viewport: vp }).promise;
+  const blob = await new Promise((ok) => off.toBlob(ok, "image/png"));
+  const form = new FormData();
+  form.append("src", cfg.src); form.append("page", num); form.append("titre", cfg.titre || "Document");
+  form.append("image", blob, "page.png");
+  const res = await fetch("/api/panier", { method: "POST", body: form });
+  if (res.ok) { $("basket").textContent = (await res.json()).count; toast(`📌 Page ${num} mise de côté`); }
+  else toast("Impossible de mettre la page de côté");
+};
+
+try {
+  const loading = pdfjs.getDocument({ url: cfg.src, ...OPTIONS });
+  loading.onProgress = ({ loaded, total }) => {
+    const status = $("status");
+    if (!status) return;
+    status.textContent = total
+      ? `Téléchargement… ${Math.round((100 * loaded) / total)} % (${(total / 1048576).toFixed(1)} Mo)`
+      : `Téléchargement… ${(loaded / 1048576).toFixed(1)} Mo`;
+  };
+  doc = await loading.promise;
+  $("count").textContent = doc.numPages;
+  num = Math.min(Math.max(1, num), doc.numPages);
+  base = (await doc.getPage(1)).getViewport({ scale: 1 });
+  for (let n = 1; n <= doc.numPages; n++) {
+    const el = document.createElement("div");
+    el.className = "pg"; el.dataset.n = n;
+    holder.append(el);
+    slots.push({ n, el, drawn: 0, ratio: 0, task: null });
+  }
+  $("status").remove();
+  layout();
+  for (const slot of slots) seen.observe(slot.el);
+  go(num);
+} catch (e) {
+  $("status").textContent = "Document illisible ou introuvable (" + (e?.message || e) + ").";
+}
+</script>
+</body>
+</html>

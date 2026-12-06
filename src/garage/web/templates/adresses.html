@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Adresses{% endblock %}
+{% block body %}
+<h2>📇 Adresses <a class="add" href="/carnet/contact/nouveau?retour=/adresses">➕ Ajouter</a></h2>
+<form action="/adresses" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nom, activité, ville, véhicule…" aria-label="Rechercher">
+  <select name="categorie"><option value="">toutes catégories</option>
+    {% for c in categories %}<option{% if c == categorie %} selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <button>Rechercher</button>
+</form>
+{% for cat, items in rows|groupby("categorie") %}
+<h3>{{ cat|capitalize }}{{ "s" if not cat.endswith("s") }} ({{ items|length }})</h3>
+{% for r in items %}
+<div class="res">
+  <a href="/carnet/contact/{{ r.id }}?retour=/adresses"><b>{{ r.nom }}</b></a>
+  {% if r.activite %}<div>{{ r.activite }}</div>{% endif %}
+  <div class="meta">
+    {% if r.adresse %}📍 {{ r.adresse }}{% endif %}
+    {% if r.telephone %} · 📞 <a href="tel:{{ r.telephone }}">{{ r.telephone }}</a>{% endif %}
+    {% if r.email %} · ✉️ <a href="mailto:{{ r.email }}">{{ r.email }}</a>{% endif %}
+    {% if r.web %} · 🌐 <a href="{{ r.web if r.web.startswith('http') else 'https://' ~ r.web }}" target="_blank" rel="noopener">{{ r.web }}</a>{% endif %}
+  </div>
+  {% if r.notes %}<div class="hint pre">{{ r.notes }}</div>{% endif %}
+  {% if r.a_verifier %}<div class="hint">⚠️ À vérifier : {{ r.a_verifier }}</div>{% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="empty">Aucune adresse{% if q or categorie %} pour cette recherche{% endif %}.</p>
+{% endfor %}
+{% endblock %}

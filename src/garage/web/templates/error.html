@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Garage{% endblock %}
+{% block body %}
+<h2>⚠️ {{ title }}</h2>
+<p>{{ detail }}</p>
+<p class="sub">Erreur {{ status }}.</p>
+<p><button type="button" onclick="history.back()">← Retour</button> <a href="/">🏠 Garage</a></p>
+{% endblock %}

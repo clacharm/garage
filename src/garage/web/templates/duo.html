@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ veh }} — FR/EN{% endblock %}
+{% block body %}
+<div style="display:flex;gap:6px;height:calc(100vh - 150px)">
+{% for s in sides %}
+  {% if s.rel %}
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div class="sub" style="padding:4px 8px">{{ s.label }} — {{ s.rel.rsplit("/", 1)[-1] }}</div>
+    <iframe src="{{ (vehicle_pdf(veh, s.rel)|lecteur) ~ '&embed=1' }}" style="flex:1;border:0;width:100%" title="{{ s.label }}"></iframe>
+  </div>
+  {% else %}
+  <div class="empty" style="flex:1">{{ s.label }} indisponible</div>
+  {% endif %}
+{% endfor %}
+</div>
+{% endblock %}

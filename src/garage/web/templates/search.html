@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ veh }} : {{ q }}{% endblock %}
+{% block body %}
+{% include "searchbar.html" %}
+{% if carnet %}
+<h3>📒 Dans le carnet et le journal de bord</h3>
+{% with found=carnet, q=q, labels=labels, show_vehicle=False %}{% include "_carnet_hits.html" %}{% endwith %}
+<h3>📚 Dans les manuels</h3>
+{% endif %}
+{% if not built %}
+  <p class="empty">Index non construit pour ce véhicule.</p>
+{% elif error %}
+  <p class="empty">Requête invalide : {{ error }}</p>
+{% else %}
+  <p class="sub">{{ rows|length }} résultat(s)</p>
+  {% for r in rows %}
+  <div class="res">
+    <div class="meta"><span class="badge">{{ r.family }}</span><span class="badge">{{ r.lang }}</span> p.{{ r.page }}</div>
+    <div><a href="{{ vehicle_pdf(veh, r.relpath)|lecteur(r.page) }}">{{ r.filename }} — p.{{ r.page }}</a></div>
+    <div class="snip">{{ r.excerpt }}</div>
+  </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

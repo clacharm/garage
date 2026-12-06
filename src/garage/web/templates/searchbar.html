@@ -1,0 +1,12 @@
+<form action="/v/{{ veh|q }}/search" method="get">
+  <input type="search" name="q" placeholder="Rechercher…" value="{{ q }}" autofocus>
+  <select name="famille">
+    <option value="">Toutes familles</option>
+    {% for f in families %}<option value="{{ f }}"{% if f == fam %} selected{% endif %}>{{ f }}</option>{% endfor %}
+  </select>
+  <select name="langue">
+    <option value="">Toutes langues</option>
+    {% for l in ("FR", "EN") %}<option value="{{ l }}"{% if l == lang %} selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <button>Rechercher</button>
+</form>

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Modifier — {{ rel }}{% endblock %}
+{% block body %}
+<p class="sub"><a href="/v/{{ veh|q }}/">← {{ veh_label or veh }}</a> · <code>{{ rel }}</code></p>
+<form method="post" action="/v/{{ veh|q }}/modifier" id="edit">
+  <input type="hidden" name="path" value="{{ rel }}">
+  {% if csv %}
+  <div class="tools"><button type="button" id="addrow">➕ Ligne</button> <button>💾 Enregistrer</button></div>
+  <div class="csvgrid"><table class="books" id="grid" data-csv="1"></table></div>
+  <textarea name="texte" id="texte" hidden>{{ text }}</textarea>
+  <script>
+  // a tiny CSV grid: parse, edit in cells, write back on submit (quotes doubled, fields with , " or newline quoted)
+  const area = document.getElementById("texte"), grid = document.getElementById("grid");
+  function parse(t) { const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (q) { if (c === '"' && t[i + 1] === '"') { f += '"'; i++; } else if (c === '"') q = false; else f += c; }
+      else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; } else if (c !== "\r") f += c; }
+    if (f || row.length) { row.push(f); rows.push(row); } return rows; }
+  const esc = (v) => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const rows = parse(area.value), width = Math.max(1, ...rows.map((r) => r.length));
+  function cell(tag, v, head) { const c = document.createElement(tag); c.textContent = v; c.contentEditable = !head; return c; }
+  rows.forEach((r, i) => { const tr = grid.insertRow(); for (let j = 0; j < width; j++) tr.appendChild(cell(i ? "td" : "th", r[j] || "", !i)); });
+  document.getElementById("addrow").onclick = () => { const tr = grid.insertRow(); for (let j = 0; j < width; j++) tr.appendChild(cell("td", "", false)); tr.cells[0].focus(); };
+  document.getElementById("edit").addEventListener("submit", () => {
+    area.value = [...grid.rows].map((tr) => [...tr.cells].map((c) => esc(c.textContent.trim())).join(","))
+      .filter((line, i) => i === 0 || line.replace(/,/g, "") !== "").join("\n") + "\n"; });
+  </script>
+  {% else %}
+  <div class="tools"><button>💾 Enregistrer</button></div>
+  <div class="editor">
+    <textarea name="texte" id="texte">{{ text }}</textarea>
+    <div class="md preview" id="preview">{{ preview }}</div>
+  </div>
+  <script>
+  const area = document.getElementById("texte"), preview = document.getElementById("preview"); let timer;
+  area.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(async () => {
+    const form = new FormData(); form.append("veh", "{{ veh }}"); form.append("dossier", "{{ folder }}"); form.append("texte", area.value);
+    const res = await fetch("/api/apercu", { method: "POST", body: form }); if (res.ok) preview.innerHTML = await res.text(); }, 350); });
+  </script>
+  {% endif %}
+</form>
+{% endblock %}

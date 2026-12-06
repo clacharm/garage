@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Constructeurs — Garage{% endblock %}
+{% macro card(m, icon) %}<a class="veh" href="/modeles/{{ m.name|q }}">{{ icon }} {{ m.name }}<span>{% if m.count %}{{ m.count }} manuel{{ "s" if m.count > 1 }}{% else %}aucun manuel dans la Bibliothèque{% endif %}</span></a>{% endmacro %}
+{% block body %}
+<h2>🏭 Constructeurs</h2>
+<p><input class="filter" data-items=".grid .veh" data-count="#fcount" placeholder="🔍 Filtrer les marques" autofocus> <span id="fcount" class="sub"></span></p>
+<p class="sub">Manuels constructeurs de la Bibliothèque (ils restent là-bas et s'ouvrent dans le lecteur du Garage) et livres propres à mes véhicules.</p>
+{% if favourites %}
+<h3>⭐ Mes marques</h3>
+<div class="grid">{% for m in favourites %}{{ card(m, "⭐") }}{% endfor %}</div>
+{% endif %}
+<h3>Toutes les marques</h3>
+{% if not readable %}
+<p class="empty">Bibliothèque introuvable : la base <code>library.db</code> de l'application Bibliothèque n'est pas lisible.
+Indiquer son chemin avec la variable <code>GARAGE_BIBLIOTHEQUE_DB</code>.</p>
+{% else %}
+<div class="grid">{% for m in makes %}{{ card(m, "🚙") }}{% endfor %}</div>
+{% endif %}
+<p class="sub">Bibliothèque : <code>{{ library or "introuvable" }}</code></p>
+{% endblock %}

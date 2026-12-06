@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ veh_label or veh }}{% endblock %}
+{% block body %}
+{% include "searchbar.html" %}
+{% if not common %}<p><a class="big" href="/v/{{ veh|q }}/carnet">📒 Carnet d'entretien : fiche, entretiens, kilométrage, pièces, matériel, pense-bête</a>
+  · <a class="big" href="/v/{{ veh|q }}/journal">🛠️ Journal de bord</a></p>{% endif %}
+<form class="search quickopen" method="get" action="/v/{{ veh|q }}/ouvrir">
+  <label>📖 Ouvrir un document :</label>
+  <input name="doc" list="docs" placeholder="référence ou titre, ex. RM616E" required>
+  <datalist id="docs">{% for d in quick_open %}<option value="{{ d }}">{% endfor %}</datalist>
+  <input name="page" inputmode="numeric" size="5" placeholder="page">
+  <button>Ouvrir</button>
+  <a href="/v/{{ veh|q }}/browse">📂 Parcourir tous les documents</a>
+</form>
+{% if sheet %}
+<details open style="margin-bottom:14px">
+  <summary style="cursor:pointer;font-weight:600">🚗 Fiche véhicule</summary>
+  <div class="md">{{ sheet }}</div>
+</details>
+{% endif %}
+{% if counts.documents %}<p class="sub">{{ counts.documents }} documents · {{ counts.pages }} pages indexées.</p>{% endif %}
+{% if info %}<p class="ok">{{ info }}</p>{% endif %}
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<details class="box add-doc">
+  <summary>➕ Ajouter un document (PDF)</summary>
+  <form action="/v/{{ veh|q }}/documents" method="post" enctype="multipart/form-data">
+    <input type="file" name="fichier" accept=".pdf,application/pdf" required aria-label="Document PDF">
+    <select name="famille" aria-label="Famille">{% for f in doc_families %}<option>{{ f }}</option>{% endfor %}</select>
+    <label class="check"><input type="checkbox" name="francais" value="1"> traduction française</label>
+    <button>Ajouter et indexer</button>
+  </form>
+  <p class="hint">Le PDF est rangé dans sa famille (ou dans <code>_traductions_FR/</code>) et son texte entre dans la recherche du véhicule. Un scan sans texte est rangé mais pas cherchable.</p>
+</details>
+
+{% if not veh.startswith("_") %}
+<h3>🛠️ Journal de bord : réparations, entretien, diagnostics</h3>
+<p>{% if journal %}{{ journal|length }} fiche{{ "s" if journal|length > 1 }}{% if open_entries %}, dont {{ open_entries }} ouverte{{ "s" if open_entries > 1 }}{% endif %} ·
+  dernière : <a href="/v/{{ veh|q }}/journal/{{ journal[0].slug }}">{{ journal[0].date }} — {{ journal[0].titre }}</a> · {% endif %}
+  <a href="/v/{{ veh|q }}/journal">ouvrir le journal</a> · <a href="/v/{{ veh|q }}/journal#nouvelle">➕ nouvelle fiche</a></p>
+<h3>🗂️ Mes données</h3>
+<ul>
+  <li><a href="/v/{{ veh|q }}/donnees">✏️ Identité du véhicule</a> <span class="sub">(vehicule.toml)</span></li>
+  {% for d in own_files %}<li><a href="/v/{{ veh|q }}/file?path={{ d.rel|q }}">{{ d.title }}</a> · <a href="/v/{{ veh|q }}/modifier?path={{ d.rel|q }}">✏️ modifier</a></li>{% endfor %}
+</ul>
+{% endif %}
+{% if fiches %}
+<h3>Fiches techniques</h3>
+<ul>{% for f in fiches %}<li><a href="/v/{{ veh|q }}/file?path={{ f.rel|q }}">{{ f.title }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% if counts.epc %}<p><a href="/v/{{ veh|q }}/epc">🔩 Rechercher une pièce (EPC, {{ counts.epc }} réfs)</a></p>{% endif %}
+{% if links %}
+<h3>Index &amp; navigation</h3>
+<ul>{% for l in links %}<li><a href="/v/{{ veh|q }}/file?path={{ l.rel|q }}">{{ l.label }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

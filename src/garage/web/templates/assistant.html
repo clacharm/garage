@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Assistant — {{ e.titre }}{% endblock %}
+{% block body %}
+<p class="sub"><a href="/v/{{ veh|q }}/journal/{{ e.slug }}">← {{ e.titre }}</a></p>
+<h2>🤖 Assistant de réparation</h2>
+<p class="sub">Le modèle lit la fiche (texte, identité du véhicule) et les images cochées, puis propose hypothèses,
+vérifications, procédure, pièces et sécurité. Les valeurs (couples, jeux, capacités) ne viennent que des pages fournies,
+sinon « à vérifier dans le manuel ». Une IA peut se tromper : confronter au manuel avant d'agir.</p>
+{% if not has_key %}
+<p class="empty">🔑 Pas de clé API Anthropic sur cette machine : en créer une sur
+<a href="{{ console }}" target="_blank" rel="noopener">console.anthropic.com</a>, puis l'indiquer dans les <a href="/reglages">Réglages</a>.</p>
+{% endif %}
+{% if error %}<p class="empty">⚠️ {{ error }}</p>{% endif %}
+
+{% if conversation %}
+{# ------------------------------------------------------------------ the kept exchange #}
+<p class="sub">Conversation avec <b>{{ conv_model.label if conv_model else conversation.model }}</b>
+  {% if conversation.images %} · {{ conversation.images|length }} image(s) jointe(s){% endif %} · gardée avec la fiche.</p>
+<div class="thread">
+{% for t in thread %}
+  {% if t.role == "user" %}
+  <div class="turn user"><span class="who">Vous · {{ t.date }}</span>{{ t.text }}</div>
+  {% else %}
+  <div class="turn ai"><span class="who">{{ t.model }} · {{ t.date }} · {{ ('%.4f' % t.usd).replace('.', ',') }} $</span>
+    <div class="md fiche">{{ t.html }}</div>
+    <form method="post" action="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant/enregistrer" class="inline">
+      <input type="hidden" name="reponse" value="{{ t.text }}">
+      <input type="hidden" name="question" value="{{ t.question }}">
+      <input type="hidden" name="modele" value="{{ conversation.model }}">
+      <input type="hidden" name="cout" value="{{ '%.6f' % t.usd }}">
+      <button class="link">💾 Enregistrer dans la fiche</button>
+    </form>
+  </div>
+  {% endif %}
+{% endfor %}
+</div>
+<form method="post" action="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant/suite" id="ask" class="reply">
+  <h3>↩︎ Répondre</h3>
+  <textarea name="message" id="message" rows="3" style="width:100%" required
+    placeholder="Ex. : le fusible est bon et le relais claque ; que contrôler ensuite ?">{{ message }}</textarea>
+  <input type="radio" name="modele" value="{{ conversation.model }}" checked hidden
+    data-in="{{ conv_model.price_in if conv_model else 0 }}" data-out="{{ conv_model.price_out if conv_model else 0 }}">
+  <p><strong>Estimation : <span id="estimate">…</span></strong>
+    <span class="sub">(toute la conversation est renvoyée ; le début, images comprises, est relu à prix réduit grâce au cache)</span></p>
+  <label>Plafond accepté pour cette demande ($) : <input name="plafond" id="plafond" value="" size="6" required></label>
+  <button id="send" {% if not has_key %}disabled{% endif %}>↩︎ Envoyer la réponse</button>
+  <p id="waiting" class="waiting" hidden>⏳ Message envoyé à <b id="waitmodel">{{ conv_model.label if conv_model else "" }}</b>… <span id="elapsed">0</span> s
+    <span class="sub">(souvent 20 s à 2 min ; ne pas recliquer : chaque envoi est facturé)</span></p>
+</form>
+<form method="post" action="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant/nouvelle" class="inline">
+  <button class="link">🗑 Nouvelle conversation</button> <span class="sub">(efface celle-ci ; ce qui a été enregistré dans la fiche reste)</span>
+</form>
+
+{% else %}
+{# ------------------------------------------------------------------ first question #}
+<form method="post" action="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant" id="ask">
+  <h3>Modèle</h3>
+  <div class="models">
+  {% for alias, m in models.items() %}
+    <label class="model"><input type="radio" name="modele" value="{{ alias }}" {% if alias == modele %}checked{% endif %}
+      data-in="{{ m.price_in }}" data-out="{{ m.price_out }}">
+      <strong>{{ m.label }}</strong> <span class="sub">{{ m.note }} · {{ m.price_in }} $ / {{ m.price_out }} $ par million de jetons</span></label>
+  {% endfor %}
+  </div>
+  <p class="sub">Tarifs : <a href="{{ pricing }}" target="_blank" rel="noopener">anthropic.com/pricing</a> ·
+    clés et consommation : <a href="{{ console }}" target="_blank" rel="noopener">console Anthropic</a>.
+    Si Sonnet, Opus ou Fable refusent une demande, l'API la repasse automatiquement à un autre modèle.</p>
+  <h3>Question</h3>
+  <textarea name="question" id="message" rows="3" style="width:100%" placeholder="Ex. : par quoi commencer ? quelles vérifications avant de déposer le turbo ?">{{ question }}</textarea>
+  {% if images %}
+  <h3>Images de la fiche à joindre</h3>
+  <div class="grid small">
+  {% for i in images %}
+    <label class="veh basket"><img src="/v/{{ veh|q }}/file?path={{ (e.folder ~ '/' ~ i)|q }}" alt="" loading="lazy">
+      <span><input type="checkbox" name="images" value="{{ i }}" {% if i in chosen or (not chosen and 'page-' in i) %}checked{% endif %}> {{ i.split('/')[-1] }}</span></label>
+  {% endfor %}
+  </div>
+  {% else %}<p class="sub">Aucune image dans la fiche : y insérer des pages mises de côté (📌) ou des photos pour un conseil sourcé.</p>{% endif %}
+  <p><strong>Estimation : <span id="estimate">…</span></strong> <span class="sub">(texte ≈ {{ chars }} caractères, {{ image_tokens }} jetons par image, réponse ≈ 4 000 jetons)</span></p>
+  <label>Plafond accepté pour cette demande ($) : <input name="plafond" id="plafond" value="" size="6" required></label>
+  <button id="send" {% if not has_key %}disabled{% endif %}>🤖 Demander conseil</button>
+  <p id="waiting" class="waiting" hidden>⏳ Question envoyée à <b id="waitmodel"></b>… <span id="elapsed">0</span> s
+    <span class="sub">(souvent 20 s à 2 min ; ne pas recliquer : chaque envoi est facturé)</span></p>
+</form>
+{% endif %}
+
+<script>
+const chars = {{ chars }}, perImage = {{ image_tokens }}, out = 4000, overhead = 900;
+const fixedImages = {{ sent_images if conversation else -1 }};
+function update() {
+  const m = document.querySelector("input[name=modele]:checked");
+  if (!m) return;
+  const n = fixedImages >= 0 ? fixedImages : document.querySelectorAll("input[name=images]:checked").length;
+  const q = (document.getElementById("message")?.value || "").length;
+  const tin = Math.ceil((chars + q) / 3) + n * perImage + overhead;
+  const usd = (tin * m.dataset.in + out * m.dataset.out) / 1e6;
+  document.getElementById("estimate").textContent = usd.toFixed(4).replace(".", ",") + " $";
+  document.getElementById("plafond").value = (Math.ceil(usd * 1.5 * 1000) / 1000).toFixed(3);
+}
+const form = document.getElementById("ask");
+form.addEventListener("input", update); update();
+form.addEventListener("submit", (ev) => {
+  const send = document.getElementById("send");
+  if (send.disabled) { ev.preventDefault(); return; }  // already sent: never twice
+  setTimeout(() => (send.disabled = true), 0);  // after the form data is taken
+  send.textContent = "⏳ Envoi en cours…";
+  const m = document.querySelector("input[name=modele]:checked");
+  const label = m.closest("label")?.querySelector("strong");
+  if (label) document.getElementById("waitmodel").textContent = label.textContent;
+  document.getElementById("waiting").hidden = false;
+  const start = Date.now();
+  setInterval(() => (document.getElementById("elapsed").textContent = Math.round((Date.now() - start) / 1000)), 1000);
+});
+</script>
+{% endblock %}

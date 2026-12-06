@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Garage",
+  "version": "0.12.0",
+  "identifier": "fr.lacharmoise.garage",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Garage de Cédric",
+        "url": "index.html",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Documentation technique des véhicules du garage",
+    "longDescription": "Recherche plein texte, catalogue de pièces et lecture FR/EN des manuels de chaque véhicule. Le serveur Python est embarqué ; les données sont dans le dossier Dropbox Garage_Cedric.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "externalBin": ["binaries/garage-server"],
+    "linux": {
+      "rpm": { "depends": ["tesseract", "tesseract-langpack-fra", "poppler-utils"] },
+      "deb": { "depends": ["tesseract-ocr", "tesseract-ocr-fra", "poppler-utils"] }
+    }
+  }
+}

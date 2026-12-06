@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ record.chemin.split("/")[-1] }}{% endblock %}
+{% block body %}
+<p><a href="/v/{{ veh|q }}/factures">← Factures</a></p>
+<h2>🧾 {{ record.chemin.split("/")[-1] }}</h2>
+<p class="sub">Lu le {{ record.lu_le[:10] }} ({{ record.methode }}). Valeurs proposées : à vérifier dans le formulaire.</p>
+<div class="duo-view">
+  <div class="invoice-preview">
+    <p><a href="/v/{{ veh|q }}/file?path={{ record.chemin|q }}" target="_blank">📄 Ouvrir le fichier</a></p>
+    {% if suffix == ".pdf" %}
+      {% for n in range(1, pages + 1) %}<img src="/v/{{ veh|q }}/factures/{{ record.id }}/page/{{ n }}.png" alt="Page {{ n }}" loading="lazy">{% endfor %}
+      {% if not pages %}<iframe src="/v/{{ veh|q }}/file?path={{ record.chemin|q }}" title="Aperçu"></iframe>{% endif %}
+    {% else %}<img src="/v/{{ veh|q }}/file?path={{ record.chemin|q }}" alt="Aperçu de la facture">{% endif %}
+  </div>
+  <div>
+    <dl class="sheet">
+      <dt>Type</dt><dd>{{ found.type }}</dd>
+      <dt>Date</dt><dd>{{ found.date or "non trouvée" }}</dd>
+      <dt>Total TTC</dt><dd>{{ found.total|n("€") or "non trouvé" }}</dd>
+      <dt>Kilométrage</dt><dd>{{ found.km|n("km") or "non trouvé" }}</dd>
+      {% if found.vin %}<dt>VIN</dt><dd>{{ found.vin }}{% if sheet.vin and sheet.vin != found.vin %} <span class="badge hot">différent de la fiche ({{ sheet.vin }})</span>{% elif sheet.vin %} <span class="badge state-ok">celui de la fiche</span>{% endif %}</dd>{% endif %}
+      {% if found.immatriculation %}<dt>Immatriculation</dt><dd>{{ found.immatriculation }}{% if not sheet.immatriculation %} <span class="hint">(absente de la fiche)</span>{% endif %}</dd>{% endif %}
+      <dt>Garage</dt><dd>{{ found.garage.nom or "non trouvé" }}
+        {% if contact %}<span class="badge state-ok">fiche : {{ contact.nom }}</span>
+        {% elif found.garage.nom %}<div><a href="{{ new_contact }}">➕ Créer sa fiche d'adresse</a> <span class="hint">(nom, adresse, téléphone, e-mail, site pré-remplis)</span></div>{% endif %}</dd>
+    </dl>
+    {% if entretien %}
+    <p>🔧 Déjà liée à l'<a href="/carnet/entretien/{{ entretien.id }}">entretien du {{ entretien.date }}</a>.</p>
+    {% else %}
+    <p><a class="big" href="/carnet/entretien/nouveau?vehicule={{ veh|q }}&facture={{ record.id }}&retour={{ ('/v/' ~ (veh|q) ~ '/carnet')|q }}">🔧 Créer l'entretien à partir de {{ "ce devis" if found.type == "devis" else "cette facture" }}</a></p>
+    {% if found.type == "devis" %}<p class="hint">C'est un devis : ne créer l'entretien qu'une fois le travail fait.</p>{% endif %}
+    {% endif %}
+    {% if found.lignes %}
+    <table>
+      <tr><th>Ligne</th><th class="num">Qté</th><th class="num">Prix unitaire</th></tr>
+      {% for l in found.lignes %}<tr><td>{% if l.ref %}<code>{{ l.ref }}</code> {% endif %}{{ l.libelle }}</td><td class="num">{{ l.quantite|n }}</td><td class="num">{{ l.prix|n("€") }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+    <details><summary>Texte lu</summary><pre class="ocr">{{ record.texte }}</pre></details>
+  </div>
+</div>
+{% endblock %}

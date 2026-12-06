@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Factures — {{ label }}{% endblock %}
+{% block body %}
+<h2>🧾 Factures et devis — {{ label }}</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if missing %}<p class="err">Lecture automatique indisponible : {{ missing|join(", ") }} manquant. {{ install }}</p>{% endif %}
+<form class="upload" action="/v/{{ veh|q }}/factures" method="post" enctype="multipart/form-data">
+  <input type="file" name="fichier" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.webp,application/pdf,image/*" required aria-label="Facture ou devis">
+  <button>Déposer et lire</button>
+</form>
+<p class="hint">PDF, photo ou scan (JPEG, PNG). Le fichier est rangé dans <code>{{ veh }}/_vehicule/Factures/</code> (Dropbox). La lecture se fait sur cet ordinateur : rien n'est envoyé ailleurs.</p>
+{% for r in rows %}
+<div class="res">
+  <a href="/v/{{ veh|q }}/file?path={{ r.chemin|q }}" target="_blank"><b>{{ r.nom }}</b></a>
+  <span class="badge">{{ r.chemin.split("/")[1] }}</span>
+  {% if r.found %}<span class="badge">{{ r.found.type }}</span>{% endif %}
+  <div class="meta">
+  {% if r.found %}
+    {% if r.found.garage.nom %}{{ r.found.garage.nom }} · {% endif %}{{ r.found.date or "date ?" }}{% if r.found.total %} · {{ r.found.total|n("€") }}{% endif %} · {{ r.found.lignes|length }} ligne{{ "s" if r.found.lignes|length != 1 }}
+  {% else %}pas encore lue{% endif %}
+  </div>
+  {% if r.entretien %}<div>🔧 Entretien du <a href="/carnet/entretien/{{ r.entretien.id }}?retour={{ ('/v/' ~ (veh|q) ~ '/factures')|q }}">{{ r.entretien.date }}</a></div>{% endif %}
+  <div class="actions">
+    {% if r.record %}<a href="/v/{{ veh|q }}/factures/{{ r.record.id }}">Voir ce qui a été lu</a>{% endif %}
+    <form action="/v/{{ veh|q }}/factures/lire" method="post" class="inline">
+      <input type="hidden" name="chemin" value="{{ r.chemin }}">
+      <button class="secondary">{% if r.record %}Relire{% else %}Lire{% endif %}</button>
+    </form>
+  </div>
+</div>
+{% else %}
+<p class="empty">Aucune facture pour l'instant.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Journal de bord — {{ veh_label or veh }}{% endblock %}
+{% block body %}
+<h2>🛠️ Journal de bord — {{ veh_label or veh }}</h2>
+<p class="sub">Une fiche Markdown par intervention (texte, photos, pages de manuel mises de côté, conseil de l'assistant IA), dans <code>_vehicule/carnet/</code> du véhicule. Entretiens, kilométrage, pièces et échéances : <a href="/v/{{ veh|q }}/carnet">📒 carnet d'entretien</a>.</p>
+<details class="newentry" id="nouvelle" {% if error or not entries %}open{% endif %}>
+  <summary>➕ Nouvelle fiche (réparation, entretien, diagnostic, modification)</summary>
+  {% if error %}<p class="empty">⚠️ {{ error }}</p>{% endif %}
+  <form method="post" action="/v/{{ veh|q }}/journal" class="search">
+    <input name="titre" placeholder="Titre, ex. Fuite d’huile au carter" required maxlength="200">
+    <select name="type">{% for t in types %}<option>{{ t }}</option>{% endfor %}</select>
+    <input name="date" type="date" value="{{ today }}" required>
+    <input name="km" inputmode="numeric" placeholder="km">
+    <button>Ouvrir la fiche</button>
+  </form>
+</details>
+<form class="search" method="get">
+  <select name="type"><option value="">tous les types</option>{% for t in types %}<option {% if t == ftype %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="statut"><option value="">tous</option>{% for s in statuses %}<option {% if s == fstatut %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <button>Filtrer</button>
+</form>
+{% if entries %}
+<p><input class="filter" data-items="tr.entry" data-count="#fcount" placeholder="🔍 Filtrer les fiches"> <span id="fcount" class="sub"></span></p>
+<table class="books">
+  <tr><th>Date</th><th>Type</th><th>Fiche</th><th>km</th><th>Statut</th><th>Coût</th></tr>
+  {% for e in entries %}
+  <tr class="entry {{ 'absent' if e.statut == 'ouverte' else 'present' }}">
+    <td>{{ e.date }}</td><td>{{ e.type }}</td>
+    <td><a href="/v/{{ veh|q }}/journal/{{ e.slug }}"><strong>{{ e.titre }}</strong></a></td>
+    <td>{{ e.km_label }}</td><td>{{ e.statut }}</td><td>{{ e.cout_label }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="empty">Aucune fiche{% if ftype or fstatut %} pour ce filtre{% endif %}.</p>{% endif %}
+{% endblock %}

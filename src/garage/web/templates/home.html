@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Mes véhicules</h2>
+<div class="grid">
+{% for c in cards %}
+  <div class="veh">
+    <a class="title" href="/v/{{ c.name|q }}/">🚗 {{ c.label }}</a>
+    <span>{% if c.documents %}{{ c.documents }} documents{% elif c.built %}aucun document{% else %}index non construit{% endif %}{% if c.epc %} · {{ c.epc }} pièces EPC{% endif %}</span>
+    <a class="carnet" href="/v/{{ c.name|q }}/carnet">📒 Carnet
+      {%- if c.carnet.km %} · {{ c.carnet.km.km|n("km") }}{% endif %}
+      {%- if c.carnet.entretiens %} · {{ c.carnet.entretiens }} entretien{{ "s" if c.carnet.entretiens > 1 }}{% endif %}
+      {%- if c.carnet.a_trouver %} · {{ c.carnet.a_trouver }} pièce{{ "s" if c.carnet.a_trouver > 1 }} à trouver{% endif %}</a>
+    <a class="carnet" href="/v/{{ c.name|q }}/journal">🛠️ Journal de bord</a>
+    {% if c.carnet.alertes %}<a class="carnet alert" href="/v/{{ c.name|q }}/carnet">⏰ {{ c.carnet.alertes }} échéance{{ "s" if c.carnet.alertes > 1 }} à surveiller</a>{% endif %}
+  </div>
+{% endfor %}
+  <a class="veh add-veh" href="/vehicules/nouveau">➕ Ajouter un véhicule<span>dossier, structure et carnet prêts</span></a>
+</div>
+{% if not cards %}<p class="empty">Aucun véhicule dans ce dossier. <a href="/reglages">Vérifier le dossier des données</a>.</p>{% endif %}
+{% if alerts %}
+<h3>⏰ Échéances</h3>
+<ul class="notes">
+{% for d in alerts %}
+  <li class="note"><span class="badge state-{{ d.etat }}">{{ d.etat }}</span>
+    <a href="/v/{{ d.vehicule|q }}/carnet">{{ d.nom }}</a> <span class="badge">{{ labels.get(d.vehicule, d.vehicule) }}</span>
+    <span class="hint">{% if d.prochaine_date %}le {{ d.prochaine_date }}{% endif %}{% if d.prochaine_date and d.prochain_km is not none %} ou {% endif %}{% if d.prochain_km is not none %}à {{ d.prochain_km|n("km") }}{% endif %}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+<h3>📝 Pense-bête <a class="add" href="/carnet/note/nouveau?retour=/">➕ Ajouter</a></h3>
+{% with notes=notes, retour="/", show_vehicle=True %}{% include "_notes.html" %}{% endwith %}
+<h2>Constructeurs</h2>
+<div class="grid">
+  <a class="veh" href="/modeles">🏭 Manuels constructeurs<span>par marque (les miennes en premier), dans la Bibliothèque</span></a>
+</div>
+<h2>Documentation commune</h2>
+<div class="grid">
+{% for c in shared %}
+  <a class="veh" href="/v/{{ c.name|q }}/">📚 {{ c.label }}
+    <span>{% if c.documents %}{{ c.documents }} documents{% elif c.built %}aucun document{% else %}index non construit{% endif %}</span></a>
+{% endfor %}
+  <a class="veh" href="/livres">📚 Livres de mécanique<span>catalogue : présents et à chercher</span></a>
+</div>
+{% endblock %}

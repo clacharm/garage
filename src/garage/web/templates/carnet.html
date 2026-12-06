@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Carnet — {{ label }}{% endblock %}
+{% macro add(kind) %}<a class="add" href="/carnet/{{ kind }}/nouveau?vehicule={{ veh|q }}&retour={{ here|q }}">➕ Ajouter</a>{% endmacro %}
+{% macro edit(kind, r) %}href="/carnet/{{ kind }}/{{ r.id }}?retour={{ here|q }}"{% endmacro %}
+{% block body %}
+<h2>📒 Carnet — {{ label }} <a class="add" href="/v/{{ veh|q }}/factures">🧾 Factures et devis</a> <a class="add" href="/v/{{ veh|q }}/journal">🛠️ Journal de bord</a></h2>
+<p class="sub">
+  {% if summary.km %}Dernier kilométrage connu : <b>{{ summary.km.km|n("km") }}</b> ({{ summary.km.date }}){% else %}Kilométrage inconnu{% endif %}
+  · {{ summary.entretiens }} entretien{{ "s" if summary.entretiens != 1 }}
+  · {{ summary.a_trouver }} pièce{{ "s" if summary.a_trouver != 1 }} à trouver
+</p>
+
+<section class="box">
+  <h3>⏰ Échéances {{ add("echeance") }}</h3>
+  {% if deadlines %}
+  <table>
+    <tr><th>Échéance</th><th>Intervalle</th><th>Dernière fois</th><th>Prochaine</th><th>État</th></tr>
+    {% for d in deadlines %}
+    <tr>
+      <td><a {{ edit("echeance", d) }}>{{ d.nom }}</a></td>
+      <td>{{ d.tous_les_km|n("km") }}{% if d.tous_les_km and d.tous_les_mois %} / {% endif %}{% if d.tous_les_mois %}{{ d.tous_les_mois }} mois{% endif %}</td>
+      <td>{{ d.derniere_date or "—" }}{% if d.dernier_km is not none %}<div class="hint">{{ d.dernier_km|n("km") }}</div>{% endif %}</td>
+      <td>{{ d.prochaine_date or "" }}{% if d.prochain_km is not none %}<div class="hint">{{ d.prochain_km|n("km") }}</div>{% endif %}</td>
+      <td><span class="badge state-{{ d.etat }}">{{ d.etat }}</span>
+        {% if d.jours is not none and d.etat != "ok" %}<div class="hint">{% if d.jours < 0 %}depuis {{ -d.jours }} j{% else %}dans {{ d.jours }} j{% endif %}</div>{% endif %}
+        {% if d.km_restants is not none and d.etat != "ok" %}<div class="hint">{% if d.km_restants < 0 %}{{ (-d.km_restants)|n("km") }} de trop{% else %}encore {{ d.km_restants|n("km") }}{% endif %}</div>{% endif %}
+        {% if d.etat == "inconnue" %}<div class="hint">dernière fois à renseigner</div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">Aucune échéance. Ajouter la vidange, la distribution, le contrôle technique, l'assurance…</p>{% endif %}
+</section>
+
+<section class="box">
+  <h3>🚗 Fiche <a class="add" href="/v/{{ veh|q }}/fiche">✏️ Modifier</a></h3>
+  {% if sheet %}
+  <dl class="sheet">
+  {% for f in kinds.fiche.fields %}{% if sheet[f.name] %}
+    <dt>{{ f.label }}</dt><dd class="pre">{% if f.type == "int" %}{{ sheet[f.name]|n("km") }}{% else %}{{ sheet[f.name] }}{% endif %}</dd>
+  {% endif %}{% endfor %}
+  </dl>
+  {% else %}<p class="empty">Fiche vide.</p>{% endif %}
+  <p class="hint">La fiche détaillée (plaque constructeur, codes) reste sur la <a href="/v/{{ veh|q }}/">page du véhicule</a>.</p>
+</section>
+
+<section class="box">
+  <h3>📝 Pense-bête <a class="add" href="/carnet/note/nouveau?vehicule={{ veh|q }}&retour={{ here|q }}">➕ Ajouter</a></h3>
+  {% with notes=notes, retour=here, show_vehicle=False, labels={} %}{% include "_notes.html" %}{% endwith %}
+</section>
+
+<section class="box">
+  <h3>🔧 Entretiens {{ add("entretien") }}</h3>
+  {% if entretien %}
+  <table>
+    <tr><th>Date</th><th>Km</th><th>Par</th><th>Opérations</th><th class="num">Coût</th></tr>
+    {% for r in entretien %}
+    <tr>
+      <td><a {{ edit("entretien", r) }}>{{ r.date }}</a>{% if r.facture_id %} <a href="/v/{{ veh|q }}/factures/{{ r.facture_id }}" title="Facture">🧾</a>{% endif %}</td>
+      <td class="num">{{ r.km|n }}</td>
+      <td>{% if r.par == "garage" %}{{ contacts[r.contact_id].nom if r.contact_id in contacts else "garage" }}{% else %}moi{% endif %}</td>
+      <td class="pre">{{ r.operations }}
+        {% for l in part_lines.get(r.id, []) %}<div class="hint">• {{ l.ref or "" }} {{ l.libelle or "" }}{% if l.quantite %} × {{ l.quantite|n }}{% endif %}{% if l.prix %} — {{ l.prix|n("€") }}{% endif %}</div>{% endfor %}</td>
+      <td class="num">{% if r.cout is not none %}{{ r.cout|n("€") }}{% elif part_lines.get(r.id) %}{% set ns = namespace(t=0) %}{% for l in part_lines[r.id] %}{% set ns.t = ns.t + (l.prix or 0) * (l.quantite or 1) %}{% endfor %}{{ ns.t|n("€") }}<div class="hint">pièces</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">Aucun entretien noté.</p>{% endif %}
+</section>
+
+<section class="box">
+  <h3>🔩 Pièces {{ add("piece") }}</h3>
+  {% if piece %}
+  <table>
+    <tr><th>Pièce</th><th>Statut</th><th>Système</th><th>Référence</th></tr>
+    {% for r in piece %}
+    <tr class="st-{{ r.statut|replace(' ', '-') }}">
+      <td><a {{ edit("piece", r) }}>{{ r.libelle }}</a>{% if r.docs %}<div class="hint pre">{{ r.docs }}</div>{% endif %}</td>
+      <td><span class="badge{% if r.statut == 'à trouver' %} hot{% endif %}">{{ r.statut }}</span></td>
+      <td>{{ r.systeme or "" }}</td>
+      <td>{{ r.ref or "" }}{% if r.ref_equivalent %}<div class="hint">{{ r.ref_equivalent }}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">Aucune pièce notée.</p>{% endif %}
+</section>
+
+<section class="box">
+  <h3>🎒 Matériel {{ add("materiel") }}</h3>
+  {% if materiel %}
+  <table>
+    <tr><th>Matériel</th><th>Statut</th><th>Marque</th><th class="num">Prix</th></tr>
+    {% for r in materiel %}
+    <tr>
+      <td><a {{ edit("materiel", r) }}>{{ r.nom }}</a>{% if r.notes %}<div class="hint pre">{{ r.notes }}</div>{% endif %}</td>
+      <td><span class="badge">{{ r.statut }}</span></td>
+      <td>{{ r.marque or "" }}</td>
+      <td class="num">{{ r.prix|n("€") }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">Aucun matériel noté.</p>{% endif %}
+</section>
+
+<section class="box">
+  <h3>💶 Coûts par an</h3>
+  {% if costs %}
+  <table>
+    <tr><th>Année</th><th class="num">Garage</th><th class="num">Moi</th><th class="num">Matériel posé</th><th class="num">Total</th></tr>
+    {% for y in costs %}<tr><td>{{ y.an }}</td><td class="num">{{ y.garage|n("€") }}</td><td class="num">{{ y.moi|n("€") }}</td><td class="num">{{ y.materiel|n("€") }}</td><td class="num"><b>{{ y.total|n("€") }}</b></td></tr>{% endfor %}
+  </table>
+  <p class="hint">Entretiens : le coût total saisi, sinon la somme des pièces. Matériel : prix du matériel au statut « posé ».</p>
+  {% else %}<p class="empty">Aucune dépense notée.</p>{% endif %}
+</section>
+
+<section class="box">
+  <h3>📏 Relevés de kilométrage {{ add("releve") }}</h3>
+  <p class="hint">Chaque entretien avec un kilométrage compte aussi comme relevé.</p>
+  {% if releve %}
+  <table>
+    <tr><th>Date</th><th class="num">Km</th><th>Notes</th></tr>
+    {% for r in releve %}<tr><td><a {{ edit("releve", r) }}>{{ r.date }}</a></td><td class="num">{{ r.km|n }}</td><td>{{ r.notes or "" }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+</section>
+<p class="hint">Le carnet est dans <code>Garage_Cedric/_carnet/carnet.db</code> (Dropbox) : ne pas le modifier sur deux ordinateurs en même temps.</p>
+{% endblock %}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Garage: an orange open-end / ring wrench on a slate blue tile (Bibliothèque uses a dark brown tile). -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f4a6d"/>
+      <stop offset="1" stop-color="#1b2b42"/>
+    </linearGradient>
+    <linearGradient id="steel" gradientUnits="userSpaceOnUse" x1="430" y1="130" x2="600" y2="910">
+      <stop offset="0" stop-color="#ffb347"/>
+      <stop offset="1" stop-color="#e8701a"/>
+    </linearGradient>
+    <mask id="cut">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <!-- open jaw of the top end -->
+      <rect x="467" y="118" width="90" height="190" rx="10" fill="#000"/>
+      <!-- hexagonal hole of the ring end -->
+      <polygon points="512,742 559,769 559,823 512,850 465,823 465,769" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="60" y="60" width="904" height="904" rx="190" fill="url(#tile)"/>
+  <g transform="rotate(45 512 512)" mask="url(#cut)" fill="url(#steel)">
+    <circle cx="512" cy="282" r="148"/>
+    <rect x="456" y="300" width="112" height="440" rx="40"/>
+    <circle cx="512" cy="796" r="112"/>
+  </g>
+</svg>

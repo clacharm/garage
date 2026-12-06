@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<a class="back" href="/v/{{ veh|q }}/">← {{ veh_label or veh }}</a>{% if edit %} · <a href="/v/{{ veh|q }}/modifier?path={{ edit|q }}">✏️ Modifier</a>{% endif %}
+<div class="md">{{ body }}</div>
+{% endblock %}

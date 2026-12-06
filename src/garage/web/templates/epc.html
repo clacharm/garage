@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ veh }} — pièces{% endblock %}
+{% block body %}
+{% if mode == "group" %}
+  <a class="back" href="/v/{{ veh|q }}/epc?browse=1">← groupes</a>
+  {% if not group %}<p class="empty">Groupe inconnu.</p>{% else %}
+  <h2>{{ group.titre }}</h2>
+  {% if group.image %}
+  <p><a href="/v/{{ veh|q }}/file?path={{ ('05_EPC/diagrams/' ~ group.image)|q }}" target="_blank"><img src="/v/{{ veh|q }}/file?path={{ ('05_EPC/diagrams/' ~ group.image)|q }}" style="max-width:100%;border:1px solid var(--bd);border-radius:8px" alt=""></a></p>
+  {% endif %}
+  <table><tr><th>Réf</th><th>Libellé</th></tr>
+  {% for p in group.parts or [] %}<tr><td><b>{{ p.ref }}</b></td><td>{{ p.name or "" }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+{% else %}
+  <form action="/v/{{ veh|q }}/epc" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Pièce ou référence (ex : alternator, 27060…)">
+    <button>Chercher pièce</button>
+  </form>
+  {% if has_groups %}<p class="sub"><a href="/v/{{ veh|q }}/epc?browse=1">📂 Parcourir les groupes (vues éclatées)</a></p>{% endif %}
+  {% if mode == "groups" %}
+    <p class="sub">{{ groups|length }} groupes</p>
+    <table><tr><th>Groupe</th><th>Pièces</th><th>Vue</th></tr>
+    {% for g in groups %}<tr><td><a href="/v/{{ veh|q }}/epc?slug={{ g.slug|q }}">{{ g.titre }}</a></td><td>{{ g.n_parts or 0 }}</td><td>{% if g.image %}🖼️{% endif %}</td></tr>{% endfor %}
+    </table>
+  {% elif mode == "search" %}
+    {% if not built %}<p class="empty">Index non construit.</p>{% else %}
+    <p class="sub">{{ rows|length }} résultat(s)</p>
+    <table><tr><th>Groupe</th><th>Réf</th><th>Libellé</th></tr>
+    {% for r in rows %}<tr><td>{{ r.groupe }}</td><td><b>{{ r.ref }}</b></td><td>{{ r.libelle }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}

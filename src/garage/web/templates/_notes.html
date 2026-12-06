@@ -1,0 +1,18 @@
+{# reminders: notes, labels (vehicle -> name), retour (this page) #}
+<ul class="notes">
+{% for n in notes %}
+  <li class="note prio-{{ n.priorite }}{% if n.fait %} done{% endif %}">
+    <form action="/carnet/note/{{ n.id }}/basculer" method="post" class="inline">
+      <input type="hidden" name="retour" value="{{ retour }}">
+      <button class="check" title="{% if n.fait %}Remettre à faire{% else %}Marquer comme fait{% endif %}">{% if n.fait %}☑{% else %}☐{% endif %}</button>
+    </form>
+    <a href="/carnet/note/{{ n.id }}?retour={{ retour|q }}">{{ n.texte }}</a>
+    {% if n.vehicule and show_vehicle %}<span class="badge">{{ labels.get(n.vehicule, n.vehicule) }}</span>{% endif %}
+    {% if n.priorite == "haute" %}<span class="badge hot">priorité haute</span>{% endif %}
+    {% if n.echeance %}<span class="badge">pour le {{ n.echeance }}</span>{% endif %}
+    {% if n.notes %}<details><summary>notes</summary><div class="pre">{{ n.notes }}</div></details>{% endif %}
+  </li>
+{% else %}
+  <li class="empty">Rien à faire pour l'instant.</li>
+{% endfor %}
+</ul>

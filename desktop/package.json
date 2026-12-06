@@ -1,0 +1,14 @@
+{
+  "name": "garage-desktop",
+  "private": true,
+  "version": "0.12.0",
+  "description": "Garage de Cédric en application de bureau (Tauri 2 + serveur Python en sidecar)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

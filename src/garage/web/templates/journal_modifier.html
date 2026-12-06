@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Modifier — {{ e.titre }}{% endblock %}
+{% block body %}
+<p class="sub"><a href="/v/{{ veh|q }}/journal/{{ e.slug }}">← voir la fiche</a> · <a href="/v/{{ veh|q }}/journal">journal de bord</a> · <a href="/v/{{ veh|q }}/journal/{{ e.slug }}/assistant">🤖 assistant IA</a> (enregistrer d'abord)</p>
+{% if error %}<p class="empty">⚠️ {{ error }}</p>{% endif %}
+<form method="post" action="/v/{{ veh|q }}/journal/{{ e.slug }}" id="entry">
+  <div class="search">
+    <input name="titre" value="{{ e.titre }}" required maxlength="200" style="flex:2">
+    <select name="type">{% for t in types %}<option {% if t == e.type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <input name="date" type="date" value="{{ e.date }}" required>
+    <input name="km" value="{{ e.km if e.km is not none else '' }}" placeholder="km" inputmode="numeric" style="width:7em">
+    <select name="statut">{% for s in statuses %}<option {% if s == e.statut %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <input name="cout" value="{{ ('%.2f' % e.cout).replace('.', ',') if e.cout else '' }}" placeholder="coût €" style="width:6em">
+    <button>💾 Enregistrer</button>
+  </div>
+  <div class="editor">
+    <div class="edit-col">
+      <div class="tools">
+        <label class="btn">📷 Ajouter une photo<input type="file" id="photo" accept="image/*" multiple hidden></label>
+        <span class="sub">Markdown : ## titre, **gras**, *italique*, - liste, 1. étapes, | tableau |</span>
+      </div>
+      <textarea name="texte" id="texte" spellcheck="true">{{ e.texte }}</textarea>
+    </div>
+    <div class="md fiche preview" id="preview">{{ preview }}</div>
+  </div>
+</form>
+<h3>🧺 Pages mises de côté</h3>
+{% if basket %}
+<div class="grid small">
+{% for i in basket %}
+  <div class="veh basket"><img src="/panier/{{ i.id }}.png" alt="" loading="lazy"><span>{{ i.titre }} — p. {{ i.page }}</span>
+    <span><button type="button" class="insert" data-id="{{ i.id }}" title="Image de la page + lien">⤵︎ Insérer</button>
+    <button type="button" class="insert" data-id="{{ i.id }}" data-mode="lien" title="Lien vers la page, sans image">🔗 Lien seul</button></span></div>
+{% endfor %}
+</div>
+{% else %}<p class="sub">Aucune : ouvrir un document, puis 📌 « Mettre de côté » dans le lecteur.</p>{% endif %}
+<script>
+const area = document.getElementById("texte"), preview = document.getElementById("preview");
+const base = "/v/{{ veh|q }}/journal/{{ e.slug }}";
+function insert(md) {
+  const s = area.selectionStart, before = area.value.slice(0, s), after = area.value.slice(area.selectionEnd);
+  const text = (before && !before.endsWith("\n") ? "\n" : "") + md + "\n";
+  area.value = before + text + after; area.selectionStart = area.selectionEnd = s + text.length; area.focus(); refresh();
+}
+let timer;
+function refresh() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const form = new FormData(); form.append("veh", "{{ veh }}"); form.append("dossier", "{{ e.folder }}"); form.append("texte", area.value);
+    const res = await fetch("/api/apercu", { method: "POST", body: form });
+    if (res.ok) preview.innerHTML = await res.text();  // rendered and escaped by the server
+  }, 350);
+}
+area.addEventListener("input", refresh);
+document.getElementById("photo").onchange = async (ev) => {
+  for (const file of ev.target.files) {
+    const form = new FormData(); form.append("photo", file);
+    const res = await fetch(base + "/photo", { method: "POST", body: form });
+    if (res.ok) insert((await res.json()).markdown); else alert("Photo refusée : " + file.name);
+  }
+  ev.target.value = "";
+};
+document.querySelectorAll("button.insert").forEach((b) => b.onclick = async () => {
+  const res = await fetch(base + "/panier/" + b.dataset.id + (b.dataset.mode ? "?mode=" + b.dataset.mode : ""), { method: "POST" });
+  if (res.ok) insert((await res.json()).markdown);
+});
+let dirty = false; area.addEventListener("input", () => (dirty = true));
+document.getElementById("entry").addEventListener("submit", () => (dirty = false));
+window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{# carnet, invoice and log-book search results: found (group -> rows), q, labels (vehicle -> name), show_vehicle #}
+{% set titles = {"entretien": "🔧 Entretiens", "piece": "🔩 Pièces", "materiel": "🎒 Matériel", "echeance": "⏰ Échéances",
+                 "note": "📝 Pense-bête", "contact": "📇 Adresses", "facture": "🧾 Factures et devis",
+                 "journal": "🛠️ Journal de bord"} %}
+{% for group, rows in found.items() %}
+<section class="box">
+  <h3>{{ titles[group] }} <span class="hint">({{ rows|length }})</span></h3>
+  {% for r in rows %}
+  <div class="hit">
+    {% if group == "facture" %}
+      <a href="/v/{{ r.vehicule|q }}/factures/{{ r.id }}">{{ r.nom }}</a>
+      <div class="snip">{{ r.extrait|hl(q) }}</div>
+    {% elif group == "journal" %}
+      <a href="/v/{{ r.vehicule|q }}/journal/{{ r.slug }}">{{ r.date }} — {{ r.titre|hl(q) }}</a> <span class="badge">{{ r.type }}</span>{% if r.statut == "ouverte" %} <span class="badge">ouverte</span>{% endif %}
+      {% if r.extrait %}<div class="snip">{{ r.extrait|hl(q) }}</div>{% endif %}
+    {% elif group == "entretien" %}
+      <a href="/carnet/entretien/{{ r.id }}">{{ r.date }}</a>{% if r.km %} · {{ r.km|n("km") }}{% endif %} — {{ r.operations|hl(q) }}
+      {% if r.notes %}<div class="hint">{{ r.notes|hl(q) }}</div>{% endif %}
+    {% elif group == "piece" %}
+      <a href="/carnet/piece/{{ r.id }}">{{ r.libelle|hl(q) }}</a> <span class="badge">{{ r.statut }}</span>
+      {% if r.ref %}<code>{{ r.ref|hl(q) }}</code>{% endif %}{% if r.ref_equivalent %} <span class="hint">{{ r.ref_equivalent|hl(q) }}</span>{% endif %}
+    {% elif group == "materiel" %}
+      <a href="/carnet/materiel/{{ r.id }}">{{ r.nom|hl(q) }}</a> <span class="badge">{{ r.statut }}</span>{% if r.marque %} {{ r.marque|hl(q) }}{% endif %}
+    {% elif group == "echeance" %}
+      <a href="/carnet/echeance/{{ r.id }}">{{ r.nom|hl(q) }}</a>
+    {% elif group == "note" %}
+      <a href="/carnet/note/{{ r.id }}">{{ r.texte|hl(q) }}</a>{% if r.fait %} <span class="badge">fait</span>{% endif %}
+    {% elif group == "contact" %}
+      <a href="/carnet/contact/{{ r.id }}">{{ r.nom|hl(q) }}</a> <span class="badge">{{ r.categorie }}</span>
+      {% if r.activite %}<div class="hint">{{ r.activite|hl(q) }}</div>{% endif %}
+    {% endif %}
+    {% if show_vehicle and r.vehicule %}<span class="badge">{{ labels.get(r.vehicule, r.vehicule) }}</span>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
